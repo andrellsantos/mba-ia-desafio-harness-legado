@@ -1,0 +1,109 @@
+// Runner dos gates: roda todas as verificações sem parar na primeira falha e
+// termina com uma linha por violação ("ID arquivo[ dependência]").
+// Uso: node scripts/gates.mjs [ID ...]   (sem argumentos roda todas)
+import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+// Caminho relativo à raiz, sempre com "/", para a lista final ser igual em qualquer sistema.
+const rel = (abs) => path.relative(raiz, abs).split(path.sep).join('/')
+
+// Limite por verificação (cada processo filho), para um travamento não prender o runner.
+const TIMEOUT_MS = 10 * 60 * 1000
+
+// Roda um script JS do Node (sem shell) e repassa a saída bruta.
+function node(cwd, args, extraEnv = {}) {
+  const r = spawnSync(process.execPath, args, {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    timeout: TIMEOUT_MS,
+    env: { ...process.env, ...extraEnv },
+  })
+  process.stdout.write(r.stdout ?? '')
+  process.stderr.write(r.stderr ?? '')
+  // Estouro de tempo deixa status null (!= 0), então o chamador já conta como violação.
+  if (r.error?.code === 'ETIMEDOUT') console.error(`Tempo esgotado (${TIMEOUT_MS / 60000} min) em ${path.basename(args[0])}`)
+  else if (r.error) console.error(`Falha ao executar ${args[0]}: ${r.error.message}`)
+  return r
+}
+
+function exigirNodeModules(projetos) {
+  const faltam = projetos.filter((p) => !fs.existsSync(path.join(raiz, p, 'node_modules')))
+  if (faltam.length === 0) return
+  console.error(
+    `Faltam dependências em: ${faltam.map((p) => `${p}/node_modules`).join(', ')}. ` +
+      'Rode "bash scripts/up.sh" ou "npm ci" em cada uma dessas pastas e tente de novo.',
+  )
+  process.exit(2)
+}
+
+function g1(projeto) {
+  const dir = path.join(raiz, projeto)
+  const tsc = path.join(dir, 'node_modules', 'typescript', 'lib', 'tsc.js')
+  const r = node(dir, [tsc, '--noEmit', '--pretty', 'false', '-p', '.'])
+  const linhas = []
+  // Formato do tsc: arquivo(linha,coluna): error TSxxxx: mensagem
+  for (const m of (r.stdout ?? '').matchAll(/^(.+?)\(\d+,\d+\): error TS\d+/gm)) {
+    linhas.push(`G1 ${rel(path.resolve(dir, m[1]))}`)
+  }
+  // Erro sem arquivo (tsconfig inválido) ou tsc que nem rodou: culpa o tsconfig.
+  if (linhas.length === 0 && r.status !== 0) linhas.push(`G1 ${projeto}/tsconfig.json`)
+  return linhas
+}
+
+function g3() {
+  const dir = path.join(raiz, 'api')
+  const vitest = path.join(dir, 'node_modules', 'vitest', 'vitest.mjs')
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gates-'))
+  const saida = path.join(tmp, 'vitest.json')
+  try {
+    const r = node(dir, [vitest, 'run', '--reporter=default', '--reporter=json', `--outputFile.json=${saida}`])
+    const falha = 'G3 api/vitest.config.mts'
+    if (!fs.existsSync(saida)) return [falha]
+    const json = JSON.parse(fs.readFileSync(saida, 'utf8'))
+    const linhas = json.testResults
+      .filter((t) => t.status !== 'passed')
+      .map((t) => `G3 ${rel(t.name)}`)
+    // Código != 0 sem nenhum arquivo reprovado (ex.: nenhum teste encontrado, erro não tratado).
+    if (linhas.length === 0 && r.status !== 0) linhas.push(falha)
+    return linhas
+  } catch (e) {
+    console.error(`G3: não foi possível ler o resultado do vitest: ${e.message}`)
+    return ['G3 api/vitest.config.mts']
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+}
+
+const verificacoes = [
+  { ids: ['G1'], projetos: ['api', 'web'], rodar: () => [...g1('api'), ...g1('web')] },
+  { ids: ['G3'], projetos: ['api'], rodar: g3 },
+]
+
+const pedidos = process.argv.slice(2)
+const conhecidos = verificacoes.flatMap((v) => v.ids)
+const desconhecidos = pedidos.filter((id) => !conhecidos.includes(id))
+if (desconhecidos.length) {
+  console.error(`ID desconhecido: ${desconhecidos.join(' ')}. Conhecidos: ${conhecidos.join(' ')}`)
+  process.exit(2)
+}
+const selecionadas = pedidos.length ? verificacoes.filter((v) => v.ids.some((id) => pedidos.includes(id))) : verificacoes
+
+exigirNodeModules([...new Set(selecionadas.flatMap((v) => v.projetos))])
+
+const violacoes = new Set()
+for (const v of selecionadas) {
+  console.log(`\n=== ${v.ids.join(' ')} ===`)
+  for (const linha of v.rodar()) violacoes.add(linha)
+}
+
+console.log('\nViolações:')
+const ordenadas = [...violacoes].sort()
+for (const linha of ordenadas) console.log(linha)
+if (ordenadas.length === 0) console.log('(nenhuma)')
+process.exit(ordenadas.length ? 1 : 0)
