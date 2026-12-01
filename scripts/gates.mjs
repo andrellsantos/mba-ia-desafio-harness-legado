@@ -80,9 +80,40 @@ function g3() {
   }
 }
 
+// G2 e G5 vêm da mesma passada do ESLint. O ID sai do prefixo da mensagem ("G5: ...", "B1: ...");
+// no-restricted-properties acrescenta o texto dele antes do nosso, por isso a busca não é ancorada.
+function eslint() {
+  const bin = path.join(raiz, 'node_modules', 'eslint', 'bin', 'eslint.js')
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gates-'))
+  const saida = path.join(tmp, 'eslint.json')
+  const falha = 'G2 eslint.config.mjs'
+  try {
+    // --output-file mantém o JSON fora do terminal; a lista legível é impressa abaixo.
+    const r = node(raiz, [bin, '--max-warnings', '0', '-f', 'json', '--output-file', saida, 'api', 'web'])
+    if (!fs.existsSync(saida)) return [falha]
+    const linhas = []
+    for (const arq of JSON.parse(fs.readFileSync(saida, 'utf8'))) {
+      const arquivo = rel(arq.filePath)
+      // Warning também conta como violação.
+      for (const m of arq.messages) {
+        console.log(`${arquivo}:${m.line}:${m.column} ${m.message} (${m.ruleId ?? 'sem regra'})`)
+        linhas.push(`${m.message.match(/\b(G5|B1|B2):/)?.[1] ?? 'G2'} ${arquivo}`)
+      }
+    }
+    if (linhas.length === 0 && r.status !== 0) linhas.push(falha)
+    return linhas
+  } catch (e) {
+    console.error(`G2: não foi possível ler o resultado do eslint: ${e.message}`)
+    return [falha]
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+}
+
 const verificacoes = [
   { ids: ['G1'], projetos: ['api', 'web'], rodar: () => [...g1('api'), ...g1('web')] },
   { ids: ['G3'], projetos: ['api'], rodar: g3 },
+  { ids: ['G2', 'G5'], projetos: ['.'], rodar: eslint },
 ]
 
 const pedidos = process.argv.slice(2)
