@@ -80,7 +80,7 @@ function g3() {
   }
 }
 
-// G2 e G5 vêm da mesma passada do ESLint. O ID sai do prefixo da mensagem ("G5: ...", "B1: ...");
+// G2, G5, B1 e B2 vêm da mesma passada do ESLint. O ID sai do prefixo da mensagem ("G5: ...", "B1: ...");
 // no-restricted-properties acrescenta o texto dele antes do nosso, por isso a busca não é ancorada.
 function eslint() {
   const bin = path.join(raiz, 'node_modules', 'eslint', 'bin', 'eslint.js')
@@ -183,7 +183,7 @@ function knip() {
 const verificacoes = [
   { ids: ['G1'], projetos: ['api', 'web'], rodar: () => [...g1('api'), ...g1('web')] },
   { ids: ['G3'], projetos: ['api'], rodar: g3 },
-  { ids: ['G2', 'G5'], projetos: ['.'], rodar: eslint },
+  { ids: ['G2', 'G5', 'B1', 'B2'], projetos: ['.'], rodar: eslint },
   { ids: ['G4', 'G6', 'G7', 'G8', 'G9'], projetos: ['.', 'api', 'web'], rodar: depcruise },
   { ids: ['G10'], projetos: ['.', 'api', 'web'], rodar: knip },
 ]

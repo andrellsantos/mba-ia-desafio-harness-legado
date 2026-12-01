@@ -1,0 +1,4 @@
+export async function abrirBanco() {
+  const { PrismaClient: Cliente } = await import('@prisma/client')
+  return new Cliente()
+}
