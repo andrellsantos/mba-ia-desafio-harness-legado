@@ -1,0 +1,3 @@
+export function modoPorParametro({ env } = process): string | undefined {
+  return env.MODO
+}

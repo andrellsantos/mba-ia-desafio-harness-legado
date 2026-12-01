@@ -1,0 +1,4 @@
+export function ContadorAberto({ total }: { total: number }) {
+  const texto: string = total
+  return <span>{texto}</span>
+}

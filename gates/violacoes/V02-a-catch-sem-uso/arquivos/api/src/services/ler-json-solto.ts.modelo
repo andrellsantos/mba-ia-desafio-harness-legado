@@ -1,0 +1,7 @@
+export function lerJsonSolto(texto: string): unknown {
+  try {
+    return JSON.parse(texto)
+  } catch (e) {
+    return null
+  }
+}

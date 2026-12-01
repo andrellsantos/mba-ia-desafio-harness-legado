@@ -1,0 +1,1 @@
+export const modoComAs = (process as NodeJS.Process).env.MODO

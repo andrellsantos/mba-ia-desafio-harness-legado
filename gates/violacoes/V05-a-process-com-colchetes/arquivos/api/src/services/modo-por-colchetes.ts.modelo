@@ -1,0 +1,1 @@
+export const modoPorColchetes = process['env'].MODO

@@ -1,0 +1,3 @@
+export async function carregaErroHttp() {
+  return import('../http/erro-carregado')
+}

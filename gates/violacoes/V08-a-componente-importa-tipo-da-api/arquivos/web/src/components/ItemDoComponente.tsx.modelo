@@ -1,0 +1,5 @@
+import type { ItemDoComponente as Item } from '../../../api/src/domain/item-do-componente'
+
+export function ItemDoComponente({ item }: { item: Item }) {
+  return <span>{item.id}</span>
+}

@@ -1,0 +1,4 @@
+export async function abrirBancoNaRota() {
+  const { PrismaClient } = await import('@prisma/client')
+  return PrismaClient
+}

@@ -1,0 +1,8 @@
+import { describe, expect, it } from 'vitest'
+import { formatarPrazo } from './formata-prazo'
+
+describe('formatarPrazo', () => {
+  it('escreve os dias', () => {
+    expect(formatarPrazo(3)).toBe('3 dias')
+  })
+})

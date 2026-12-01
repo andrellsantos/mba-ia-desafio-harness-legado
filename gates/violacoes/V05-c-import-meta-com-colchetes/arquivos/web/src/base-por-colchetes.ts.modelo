@@ -1,0 +1,1 @@
+export const basePorColchetes = import.meta['env'].VITE_BASE

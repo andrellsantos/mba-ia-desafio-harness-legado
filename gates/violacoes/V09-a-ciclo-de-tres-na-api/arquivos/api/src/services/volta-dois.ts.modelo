@@ -1,0 +1,5 @@
+import { voltaTres } from './volta-tres'
+
+export function voltaDois(n: number): number {
+  return n <= 0 ? 0 : voltaTres(n - 1) + 1
+}

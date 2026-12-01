@@ -1,0 +1,1 @@
+export const modoPorGlobal = globalThis.process.env.MODO

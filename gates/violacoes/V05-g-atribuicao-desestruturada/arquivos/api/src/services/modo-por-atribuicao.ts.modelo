@@ -1,0 +1,5 @@
+export function modoPorAtribuicao(): string | undefined {
+  let env: NodeJS.ProcessEnv
+  ;({ env } = process)
+  return env.MODO
+}
