@@ -136,11 +136,56 @@ function depcruise() {
   }
 }
 
+// G10: knip em cada projeto (api e web têm package.json e knip.json próprios). Código morto é culpa do
+// arquivo; dependência sem uso ou não declarada é culpa do package.json do projeto, com o nome na linha.
+function knip() {
+  const bin = path.join(raiz, 'node_modules', 'knip', 'bin', 'knip.js')
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gates-'))
+  const linhas = []
+  try {
+    for (const projeto of ['api', 'web']) {
+      const falha = `G10 ${projeto}/knip.json`
+      const saida = path.join(tmp, `knip-${projeto}.json`)
+      const tipos = 'files,exports,types,dependencies,unlisted'
+      const r = node(raiz, [bin, '--directory', projeto, '--no-progress', '--include', tipos, '--reporter', 'json', '--output-file', saida])
+      if (!fs.existsSync(saida)) {
+        linhas.push(falha)
+        continue
+      }
+      const antes = linhas.length
+      for (const item of JSON.parse(fs.readFileSync(saida, 'utf8')).issues) {
+        const arquivo = `${projeto}/${item.file}`
+        for (const tipo of ['files', 'exports', 'types']) {
+          for (const x of item[tipo]) {
+            console.log(`${arquivo} ${tipo} sem uso: ${x.name}`)
+            linhas.push(`G10 ${arquivo}`)
+          }
+        }
+        for (const tipo of ['dependencies', 'devDependencies', 'unlisted']) {
+          for (const x of item[tipo]) {
+            console.log(`${arquivo} ${tipo}: ${x.name}`)
+            linhas.push(`G10 ${projeto}/package.json ${x.name}`)
+          }
+        }
+      }
+      // Código != 0 sem nenhuma violação lida (config inválida, falha do knip).
+      if (linhas.length === antes && r.status !== 0) linhas.push(falha)
+    }
+    return linhas
+  } catch (e) {
+    console.error(`G10: não foi possível ler o resultado do knip: ${e.message}`)
+    return ['G10 api/knip.json']
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+}
+
 const verificacoes = [
   { ids: ['G1'], projetos: ['api', 'web'], rodar: () => [...g1('api'), ...g1('web')] },
   { ids: ['G3'], projetos: ['api'], rodar: g3 },
   { ids: ['G2', 'G5'], projetos: ['.'], rodar: eslint },
   { ids: ['G4', 'G6', 'G7', 'G8', 'G9'], projetos: ['.', 'api', 'web'], rodar: depcruise },
+  { ids: ['G10'], projetos: ['.', 'api', 'web'], rodar: knip },
 ]
 
 const pedidos = process.argv.slice(2)
