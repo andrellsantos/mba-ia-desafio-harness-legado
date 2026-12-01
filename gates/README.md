@@ -11,7 +11,7 @@ As exceções são por bloco de seletores, sem lista de arquivos ignorados: `con
 
 B1 e B2 valem em `api/src` e `web/src`, incluindo os `*.test.ts` que estiverem dentro de `src`. Arquivos fora de `src` (`api/prisma/seed.ts`, `api/tests/`) não passam por elas.
 
-B2 também pega `new Prisma.PrismaClient`, `new (await import('@prisma/client')).PrismaClient`, `require('@prisma/client')['PrismaClient']`, import ou desestruturação com alias (`PrismaClient as Cliente`), subclasse (`class X extends PrismaClient`) e invólucros de tipo do TypeScript em volta do construtor (`new (PrismaClient as typeof PrismaClient)()`, `new PrismaClient!()`). G5 pega `process.env`, `globalThis.process`, `global.process`, desestruturação (declaração, atribuição e parâmetro com padrão, `({ env } = process)`) e `import { env } from 'node:process'`, também com `as`, `!`, `<T>` ou `satisfies` em volta de `process`.
+B2 também pega o construtor pelo namespace (`import * as P from '@prisma/client'` e `new P.PrismaClient()`), `new (await import('@prisma/client')).PrismaClient`, `require('@prisma/client')['PrismaClient']`, import ou desestruturação com alias (`PrismaClient as Cliente`), subclasse (`class X extends PrismaClient`) e invólucros de tipo do TypeScript em volta do construtor (`new (PrismaClient as typeof PrismaClient)()`, `new PrismaClient!()`). G5 pega `process.env`, `globalThis.process`, `global.process`, desestruturação (declaração, atribuição e parâmetro com padrão, `({ env } = process)`) e `import { env } from 'node:process'`, também com `as`, `!`, `<T>` ou `satisfies` em volta de `process`.
 
 Limites verificados com exemplos soltos, sem exemplo versionado: os seletores olham até dois invólucros de tipo empilhados (`(process as unknown as T as U).env`, com três, passa). Também não são vistos `const C = PrismaClient; new C()`, `Reflect.construct(PrismaClient, [])`, o alias `const p = process; p.env`, `import * as p from 'node:process'` e endereço montado por concatenação (`'local' + 'host'`). As regras olham a sintaxe; não seguem valores.
 
@@ -33,3 +33,18 @@ rm api/src/jobs/limpeza.ts
 ```
 
 Exemplos: `B1-url-fixa-no-servico`, `B1-url-fixa-no-front`, `B1-banco-fixo-no-job`, `B2-prisma-proprio-no-job`, `B2-prisma-por-import-dinamico`.
+
+## Exemplos de variantes
+
+Além dos exemplos acima, `gates/violacoes/` tem uma bateria de variantes de G1, G2, G4 a G10 e de B2. Cada pasta tem um `manifesto` e, quando a violação é um arquivo, os `.modelo` que `gates/verificar.sh` planta, um por vez; a variante de dependência sem uso usa só a linha `dependencia=` do manifesto. O prefixo `V` mais o número do gate agrupa as variantes; `VB2-` agrupa as de B2.
+
+- `V01-*`: G1, tipo de domínio errado em arquivo `.tsx` do front e em arquivo de domínio da API.
+- `V02-*`: G2, `catch` sem uso da variável, cast para `any` e import sem uso em `.tsx`.
+- `V04-*`: G4, camada HTTP chegando ao banco por import dinâmico, `require`, reexportação e tipo do Prisma.
+- `V05-*`: G5, leitura de ambiente por colchetes, desestruturação, `as`, `!`, parâmetro com padrão, atribuição, `globalThis` e import nomeado de `node:process`.
+- `V06-*`: G6, serviço dependendo de tipo do Express por `import` com `type` inline, de `multer` e de import dinâmico da camada HTTP.
+- `V07-*`: G7, cliente `openai` em job e em rota.
+- `V08-*`: G8, componente do front importando tipo da API.
+- `V09-*`: G9, ciclo de três arquivos na API e ciclo só de tipos no front.
+- `V10-*`: G10, `export type` sem uso e dependência sem uso em `web/package.json`.
+- `VB2-*`: B2, construtor com `as`, com `!`, pelo namespace do módulo e por subclasse.
