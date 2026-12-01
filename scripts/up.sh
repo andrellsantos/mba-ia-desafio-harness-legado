@@ -63,14 +63,28 @@ else
   mv "$STATE/api.env.new" api/.env
 fi
 
+# --- processos ---------------------------------------------------------------
+# set -m: cada serviço em segundo plano vira líder do próprio grupo de processos,
+# então o PID gravado é também o PGID (o down.sh derruba o grupo inteiro).
+set -m
+
+alive() { # serviço: o grupo de processos gravado ainda tem algum processo vivo?
+  [ -f "$STATE/pids/$1" ] && kill -0 -- "-$(cat "$STATE/pids/$1")" 2>/dev/null
+}
+
 # --- dependências: npm ci só se faltar node_modules ou o lockfile mudou -----
 INSTALLED_API=0
 ensure_install() { # nome pasta
   [ -f "$2/package.json" ] || return 0
+  [ -f "$2/package-lock.json" ] || die "$2/package.json sem package-lock.json (o npm ci exige o lockfile)"
   lock=$(cksum < "$2/package-lock.json" | cut -d' ' -f1)
   if [ -d "$2/node_modules" ] && [ "$(cat "$STATE/install-$1" 2>/dev/null)" = "$lock" ]; then
     return 0
   fi
+  # o npm ci apaga node_modules: com a API, o worker ou o front no ar isso os derrubaria no meio
+  for svc in api worker web; do
+    ! alive "$svc" || die "dependências de '$1' precisam ser instaladas, mas '$svc' está no ar; rode scripts/down.sh e suba de novo"
+  done
   echo "Instalando dependências: $1"
   (cd "$2" && npm ci --no-audit --no-fund)
   echo "$lock" > "$STATE/install-$1"
@@ -102,3 +116,44 @@ done
 echo "Aplicando migrations e seed"
 (cd api && npx prisma migrate deploy)
 (cd api && npm run seed)
+
+# --- API, worker e front -----------------------------------------------------
+start() { # serviço pasta comando...
+  name=$1; dir=$2; shift 2
+  if alive "$name"; then
+    echo "$name já está no ar (grupo $(cat "$STATE/pids/$name"))"
+    return 0
+  fi
+  echo "Iniciando $name"
+  (cd "$dir" && exec nohup "$@" </dev/null >"$STATE/logs/$name.log" 2>&1) &
+  echo $! > "$STATE/pids/$name"
+}
+start api api npm run dev
+start worker api npm run worker
+start web web env "VITE_API_URL=http://localhost:$API_PORT" npx vite --port "$WEB_PORT" --strictPort
+
+wait_http() { # serviço url
+  i=0
+  until node -e 'fetch(process.argv[1], { signal: AbortSignal.timeout(3000) }).then(function (r) { process.exit(r.status === 200 ? 0 : 1); }, function () { process.exit(1); })' "$2"; do
+    reason=
+    alive "$1" || reason="encerrou"
+    i=$((i + 1))
+    [ "$i" -lt 60 ] || reason="não respondeu em 60 s"
+    if [ -n "$reason" ]; then
+      echo "up.sh: $1 $reason ($2). Fim de .balcao/logs/$1.log:" >&2
+      tail -n 20 "$STATE/logs/$1.log" >&2
+      exit 1
+    fi
+    sleep 1
+  done
+}
+wait_http api "http://localhost:$API_PORT/api/health"
+wait_http web "http://localhost:$WEB_PORT/"
+# o worker não tem porta: confirma só que não caiu na partida
+sleep 1
+alive worker || { echo "up.sh: worker encerrou. Fim de .balcao/logs/worker.log:" >&2; tail -n 20 "$STATE/logs/worker.log" >&2; exit 1; }
+
+echo "API: http://localhost:$API_PORT"
+echo "Front: http://localhost:$WEB_PORT"
+echo "Banco: postgresql://balcao:***@localhost:$DB_PORT/balcao (container $PROJ-db-1)"
+echo "Anexos: $ROOT/.balcao/uploads"
