@@ -110,10 +110,37 @@ function eslint() {
   }
 }
 
+// G4, G6, G7, G8 e G9 vêm do mesmo grafo de imports. O nome da regra no .dependency-cruiser.cjs é o ID.
+function depcruise() {
+  const bin = path.join(raiz, 'node_modules', 'dependency-cruiser', 'bin', 'dependency-cruiser.mjs')
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gates-'))
+  const saida = path.join(tmp, 'depcruise.json')
+  const falha = 'G4 .dependency-cruiser.cjs'
+  try {
+    // Sem argumento de pasta além de api e web: o que não está lá não tem regra nenhuma.
+    const r = node(raiz, [bin, 'api', 'web', '--config', '.dependency-cruiser.cjs', '--output-type', 'json', '--output-to', saida])
+    if (!fs.existsSync(saida)) return [falha]
+    const linhas = []
+    for (const v of JSON.parse(fs.readFileSync(saida, 'utf8')).summary.violations) {
+      console.log(`${v.rule.name} ${v.from} -> ${v.to}${v.cycle ? ` (ciclo: ${v.cycle.map((c) => c.name ?? c).join(' -> ')})` : ''}`)
+      // No ciclo, todos os módulos que o formam são culpados, não só o primeiro que a ferramenta cita.
+      for (const arquivo of [v.from, ...(v.cycle ?? []).map((c) => c.name ?? c)]) linhas.push(`${v.rule.name} ${arquivo}`)
+    }
+    if (linhas.length === 0 && r.status !== 0) linhas.push(falha)
+    return linhas
+  } catch (e) {
+    console.error(`G4: não foi possível ler o resultado do dependency-cruiser: ${e.message}`)
+    return [falha]
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+}
+
 const verificacoes = [
   { ids: ['G1'], projetos: ['api', 'web'], rodar: () => [...g1('api'), ...g1('web')] },
   { ids: ['G3'], projetos: ['api'], rodar: g3 },
   { ids: ['G2', 'G5'], projetos: ['.'], rodar: eslint },
+  { ids: ['G4', 'G6', 'G7', 'G8', 'G9'], projetos: ['.', 'api', 'web'], rodar: depcruise },
 ]
 
 const pedidos = process.argv.slice(2)
