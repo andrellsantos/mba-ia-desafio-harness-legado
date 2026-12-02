@@ -9,7 +9,7 @@ import { suggestReply } from '../../integrations/ai-client'
 
 const upload = multer({ storage: multer.memoryStorage() })
 
-export function toTicketJson(t: any) {
+function toTicketJson(t: any) {
   return {
     id: t.id,
     title: t.title,

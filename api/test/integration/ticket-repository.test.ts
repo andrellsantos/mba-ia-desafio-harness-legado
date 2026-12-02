@@ -4,6 +4,7 @@ import { ticketRepository } from '../../src/repositories/ticket-repository'
 import { replyRepository } from '../../src/repositories/reply-repository'
 import { attachmentRepository } from '../../src/repositories/attachment-repository'
 import { userRepository } from '../../src/repositories/user-repository'
+import { Ticket } from '../../src/domain/ticket'
 
 describe('PrismaTicketRepository', () => {
   let customerId: string
@@ -50,6 +51,21 @@ describe('PrismaTicketRepository', () => {
     const updated = await ticketRepository.update(ticket.id, { status: 'in_progress', assigneeId: agentId })
     expect(updated.status).toBe('in_progress')
     expect(updated.assigneeId).toBe(agentId)
+  })
+
+  it('busca pendentes de triagem, mais antigos primeiro, respeitando o limite', async () => {
+    await prisma.ticket.updateMany({ data: { triageStatus: 'done' } })
+    const t: Ticket[] = []
+    for (let i = 0; i < 4; i++) {
+      t.push(await ticketRepository.create({ title: `Triagem ${i}`, description: 'Descrição de teste', customerId }))
+    }
+    await ticketRepository.update(t[1].id, { triageStatus: 'done' })
+
+    const all = await ticketRepository.findPendingTriage(10)
+    expect(all.map((x) => x.id)).toEqual([t[0].id, t[2].id, t[3].id])
+
+    const limited = await ticketRepository.findPendingTriage(2)
+    expect(limited.map((x) => x.id)).toEqual([t[0].id, t[2].id])
   })
 
   it('traz respostas e anexos no detalhe', async () => {

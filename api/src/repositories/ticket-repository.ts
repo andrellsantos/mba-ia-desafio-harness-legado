@@ -13,10 +13,11 @@ export interface TicketRepository {
   findById(id: string): Promise<Ticket | null>
   findByIdWithDetails(id: string): Promise<any | null>
   list(filter: TicketFilter, page: number, pageSize: number): Promise<{ items: Ticket[]; total: number }>
+  findPendingTriage(limit: number): Promise<Ticket[]>
   update(id: string, data: TicketUpdate): Promise<Ticket>
 }
 
-export class PrismaTicketRepository implements TicketRepository {
+class PrismaTicketRepository implements TicketRepository {
   create(data: { title: string; description: string; customerId: string }) {
     return prisma.ticket.create({ data })
   }
