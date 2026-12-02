@@ -4,9 +4,13 @@
     "src/main.ts",
     "src/jobs/triage-worker.ts",
     "prisma/seed.ts",
-    "src/**/*.test.ts",
-    "test/**/*.ts",
+    "src/**/*.test.{js,jsx,cjs,mjs,ts,tsx,mts,cts}",
+    "test/**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}",
     "vitest*.mts"
   ],
-  "project": ["src/**/*.ts", "prisma/**/*.ts", "test/**/*.ts"]
+  "project": [
+    "src/**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}",
+    "prisma/**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}",
+    "test/**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}"
+  ]
 }

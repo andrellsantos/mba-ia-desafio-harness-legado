@@ -83,10 +83,15 @@ const b2 = sintaxe(
   msgB2,
 )
 
+// Toda extensão de código JS/TS que o Node, o Vite ou o TypeScript carregam: nenhum arquivo de código em
+// api e web fica fora da análise por causa da extensão. O parser do typescript-eslint, sem `project`,
+// lê também .js e .jsx (não precisa de tsconfig).
+const ext = '{js,jsx,cjs,mjs,ts,tsx,mts,cts}'
+
 export default defineConfig([
   { ignores: ['**/node_modules/**', '**/dist/**'] },
   {
-    files: ['api/**/*.{ts,mts}', 'web/**/*.{ts,tsx}'],
+    files: [`api/**/*.${ext}`, `web/**/*.${ext}`],
     languageOptions: { parser: tseslint.parser },
     plugins: { '@typescript-eslint': tseslint.plugin },
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' },
@@ -97,12 +102,12 @@ export default defineConfig([
   },
   // api/src: G5 + B1 + B2. Os blocos seguintes redefinem os arrays para as duas exceções.
   {
-    files: ['api/src/**/*.{ts,mts}'],
+    files: [`api/src/**/*.${ext}`],
     rules: { 'no-restricted-syntax': ['error', ...g5Api, ...b1, ...b2] },
   },
   // A pasta config é a exceção que define G5 e B1; B2 continua valendo nela.
   {
-    files: ['api/src/config/**/*.{ts,mts}'],
+    files: [`api/src/config/**/*.${ext}`],
     rules: { 'no-restricted-syntax': ['error', ...b2] },
   },
   // prisma.ts é a exceção que define B2; G5 e B1 continuam valendo nele.
@@ -111,13 +116,13 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': ['error', ...g5Api, ...b1] },
   },
   {
-    files: ['web/src/**/*.{ts,tsx}'],
+    files: [`web/src/**/*.${ext}`],
     rules: { 'no-restricted-syntax': ['error', ...g5Web, ...b1, ...b2] },
   },
   // A pasta config do front é a exceção que define G5 e B1. Um bloco só com a severidade herdaria os
   // seletores do bloco anterior, por isso o array é montado de novo (o front também não instancia PrismaClient).
   {
-    files: ['web/src/config/**/*.{ts,tsx}'],
+    files: [`web/src/config/**/*.${ext}`],
     rules: { 'no-restricted-syntax': ['error', ...b2] },
   },
 ])

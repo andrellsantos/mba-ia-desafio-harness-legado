@@ -1,0 +1,1 @@
+export const BaseEmJsx = () => <a href={import.meta.env.VITE_BASE}>base</a>

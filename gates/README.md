@@ -9,7 +9,9 @@ Duas regras além de G1 a G10, escritas no ESLint da raiz (`eslint.config.mjs`) 
 
 As exceções são por bloco de seletores, sem lista de arquivos ignorados: `config/` fica livre de B1 (e de G5), `prisma.ts` fica livre de B2, e o resto das regras continua valendo nesses arquivos.
 
-B1 e B2 valem em `api/src` e `web/src`, incluindo os `*.test.ts` que estiverem dentro de `src`. Arquivos fora de `src` (`api/prisma/seed.ts`, `api/tests/`) não passam por elas.
+B1 e B2 valem em `api/src` e `web/src`, incluindo os `*.test.ts` que estiverem dentro de `src`. Arquivos fora de `src` (`api/prisma/seed.ts`, `api/test/`) não passam por elas.
+
+As verificações olham todas as extensões de código: `js`, `jsx`, `cjs`, `mjs`, `ts`, `tsx`, `mts` e `cts`. O ESLint (G2, G5, B1, B2) lê `api` e `web` inteiros nessas extensões, e o knip (G10) usa as mesmas nos `project` de `api/knip.json` e `web/knip.json`; o parser do typescript-eslint, sem `project`, lê `.js` e `.jsx` sem tsconfig. O G1 (tsc) é a exceção: os `tsconfig.json` não têm `allowJs`, então ele só confere `.ts`, `.tsx`, `.mts` e `.cts`; tipo errado em `.js`, `.jsx`, `.cjs` ou `.mjs` não é barrado por ele. Nesses arquivos continuam valendo o ESLint (variável sem uso, `any` explícito, G5, B1, B2), o knip (arquivo e export sem uso) e o grafo de imports (G4 a G9, observado com um import de `express` em `.js` na camada de serviços).
 
 B2 também pega o construtor pelo namespace (`import * as P from '@prisma/client'` e `new P.PrismaClient()`), `new (await import('@prisma/client')).PrismaClient`, `require('@prisma/client')['PrismaClient']`, import ou desestruturação com alias (`PrismaClient as Cliente`), subclasse (`class X extends PrismaClient`) e invólucros de tipo do TypeScript em volta do construtor (`new (PrismaClient as typeof PrismaClient)()`, `new PrismaClient!()`). G5 pega `process.env`, `globalThis.process`, `global.process`, desestruturação (declaração, atribuição e parâmetro com padrão, `({ env } = process)`) e `import { env } from 'node:process'`, também com `as`, `!`, `<T>` ou `satisfies` em volta de `process`.
 
@@ -36,7 +38,7 @@ Exemplos: `B1-url-fixa-no-servico`, `B1-url-fixa-no-front`, `B1-banco-fixo-no-jo
 
 ## Exemplos de variantes
 
-Além dos exemplos acima, `gates/violacoes/` tem uma bateria de variantes de G1, G2, G4 a G10 e de B2. Cada pasta tem um `manifesto` e, quando a violação é um arquivo, os `.modelo` que `gates/verificar.sh` planta, um por vez; a variante de dependência sem uso usa só a linha `dependencia=` do manifesto. O prefixo `V` mais o número do gate agrupa as variantes; `VB2-` agrupa as de B2.
+Além dos exemplos acima, `gates/violacoes/` tem uma bateria de variantes de G1, G2, G4 a G10, de B1 e de B2. Cada pasta tem um `manifesto` e, quando a violação é um arquivo, os `.modelo` que `gates/verificar.sh` planta, um por vez; a variante de dependência sem uso usa só a linha `dependencia=` do manifesto. O prefixo `V` mais o número do gate agrupa as variantes; `VB2-` agrupa as de B2.
 
 - `V01-*`: G1, tipo de domínio errado em arquivo `.tsx` do front e em arquivo de domínio da API.
 - `V02-*`: G2, `catch` sem uso da variável, cast para `any` e import sem uso em `.tsx`.
@@ -47,4 +49,5 @@ Além dos exemplos acima, `gates/violacoes/` tem uma bateria de variantes de G1,
 - `V08-*`: G8, componente do front importando tipo da API.
 - `V09-*`: G9, ciclo de três arquivos na API e ciclo só de tipos no front.
 - `V10-*`: G10, `export type` sem uso e dependência sem uso em `web/package.json`.
+- `V11-*`: G5 e B1 em extensões fora de `.ts`: `process.env` em `.js` e em `.tsx` da API, endereço fixo em `.js` da API e em `.mts` do front, `import.meta.env` em `.jsx`.
 - `VB2-*`: B2, construtor com `as`, com `!`, pelo namespace do módulo e por subclasse.
