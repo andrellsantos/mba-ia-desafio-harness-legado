@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# G1 = tipos (tsc), G2 = lint (eslint)
+# Ativado por scripts/up.sh (git config core.hooksPath .githooks). Falha = commit bloqueado.
+exec npm run gates -- G1 G2

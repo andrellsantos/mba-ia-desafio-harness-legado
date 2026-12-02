@@ -102,6 +102,10 @@ if [ "$INSTALLED_API" = 1 ] || [ "$(cat "$STATE/prisma-schema" 2>/dev/null)" != 
   echo "$schema" > "$STATE/prisma-schema"
 fi
 
+# --- hook de pre-commit ------------------------------------------------------
+# caminho relativo: vale em qualquer worktree, pois a config é compartilhada e cada uma resolve na própria raiz
+git config core.hooksPath .githooks
+
 # --- banco ------------------------------------------------------------------
 echo "Subindo o banco ($PROJ)"
 BALCAO_DB_PORT=$DB_PORT docker compose -p "$PROJ" up -d
