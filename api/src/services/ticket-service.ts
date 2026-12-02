@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { DomainError } from '../domain/errors'
-import { CurrentUser, Ticket, TICKET_STATUSES, TicketStatus } from '../domain/ticket'
+import { CurrentUser, Ticket, TicketDetails, TICKET_STATUSES, TicketStatus } from '../domain/ticket'
 import { TicketRepository } from '../repositories/ticket-repository'
 import { ReplyRepository } from '../repositories/reply-repository'
 import { notifyAssignee } from './notification-service'
@@ -59,9 +59,10 @@ export class TicketService {
     return ticket
   }
 
-  async getDetails(user: CurrentUser, id: string) {
+  async getDetails(user: CurrentUser, id: string): Promise<TicketDetails> {
     await this.getById(user, id)
-    return this.tickets.findByIdWithDetails(id)
+    // getById acabou de confirmar que o chamado existe
+    return (await this.tickets.findByIdWithDetails(id))!
   }
 
   async assign(user: CurrentUser, id: string) {

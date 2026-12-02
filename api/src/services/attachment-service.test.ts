@@ -3,10 +3,11 @@ import { DomainError } from '../domain/errors'
 import { AttachmentService } from './attachment-service'
 import { CurrentUser } from '../domain/ticket'
 import { TicketService } from './ticket-service'
+import { AttachmentRepository } from '../repositories/attachment-repository'
 
-function fakeTicketService(ticket: any) {
+function fakeTicketService(ticket: { id: string; customerId: string }) {
   return {
-    getById: async (user: any, id: string) => {
+    getById: async (user: CurrentUser, id: string) => {
       if (id !== ticket.id || (user.role === 'customer' && user.id !== ticket.customerId)) {
         throw new DomainError('not_found', 'Chamado não encontrado')
       }
@@ -15,8 +16,8 @@ function fakeTicketService(ticket: any) {
   } as unknown as TicketService
 }
 
-const fakeAttachments = {
-  create: async (data: any) => ({ id: 'att1', createdAt: new Date(), ...data }),
+const fakeAttachments: AttachmentRepository = {
+  create: async (data) => ({ id: 'att1', createdAt: new Date(), ...data }),
   findById: async () => null,
 }
 

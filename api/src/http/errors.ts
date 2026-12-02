@@ -20,7 +20,7 @@ export class HttpError extends Error {
   }
 }
 
-export function asyncHandler(fn: (req: any, res: Response, next: NextFunction) => Promise<any>) {
+export function asyncHandler(fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>) {
   return (req: Request, res: Response, next: NextFunction) => {
     fn(req, res, next).catch(next)
   }
@@ -30,7 +30,11 @@ export function notFoundHandler(_req: Request, res: Response) {
   res.status(404).json({ error: 'not_found', message: 'Rota não encontrada' })
 }
 
-export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
+export function errorHandler(thrown: unknown, _req: Request, res: Response, _next: NextFunction) {
+  // O Express só reconhece handler de erro com 4 parâmetros, então o `next` precisa existir mesmo sem uso.
+  void _next
+  // O Express entrega qualquer valor lançado; MulterError e os erros do body-parser trazem name/type/message.
+  const err = thrown as { name?: string; type?: string; message?: string }
   if (err instanceof HttpError) {
     return res.status(err.status).json({ error: err.code, message: err.message })
   }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { TicketService } from './ticket-service'
 import { DomainError } from '../domain/errors'
-import { CurrentUser, Ticket, formatTicketRef } from '../domain/ticket'
+import { CurrentUser, Reply, Ticket, formatTicketRef } from '../domain/ticket'
 import { TicketFilter, TicketRepository, TicketUpdate } from '../repositories/ticket-repository'
 import { ReplyRepository } from '../repositories/reply-repository'
 
@@ -58,10 +58,11 @@ class FakeTicketRepository implements TicketRepository {
 }
 
 class FakeReplyRepository implements ReplyRepository {
-  items: any[] = []
+  items: Reply[] = []
 
   async create(data: { ticketId: string; authorId: string; body: string }) {
-    const reply = { id: `reply-${this.items.length + 1}`, ...data, createdAt: new Date() }
+    const author = { id: data.authorId, name: 'Autor', role: 'customer' as const }
+    const reply = { id: `reply-${this.items.length + 1}`, ...data, createdAt: new Date(), author }
     this.items.push(reply)
     return reply
   }
@@ -74,9 +75,9 @@ const otherAgent: CurrentUser = { id: 'a2', role: 'agent' }
 const admin: CurrentUser = { id: 'adm', role: 'admin' }
 
 async function expectDomainError(promise: Promise<unknown>, code: string) {
-  const err: any = await promise.catch((e) => e)
+  const err = await promise.catch((e: unknown) => e)
   expect(err).toBeInstanceOf(DomainError)
-  expect(err.code).toBe(code)
+  expect(err).toMatchObject({ code })
 }
 
 describe('TicketService', () => {

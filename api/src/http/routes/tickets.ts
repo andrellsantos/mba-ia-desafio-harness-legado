@@ -6,10 +6,11 @@ import { TicketService } from '../../services/ticket-service'
 import { AttachmentService } from '../../services/attachment-service'
 import { AuthService } from '../../services/auth-service'
 import { suggestReply } from '../../integrations/ai-client'
+import { Reply, Ticket } from '../../domain/ticket'
 
 const upload = multer({ storage: multer.memoryStorage() })
 
-function toTicketJson(t: any) {
+function toTicketJson(t: Ticket) {
   return {
     id: t.id,
     title: t.title,
@@ -25,7 +26,7 @@ function toTicketJson(t: any) {
   }
 }
 
-function toReplyJson(r: any) {
+function toReplyJson(r: Reply) {
   return {
     id: r.id,
     ticketId: r.ticketId,
