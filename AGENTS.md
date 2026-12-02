@@ -1,60 +1,53 @@
 # AGENTS.md
 
-Balcão: central de chamados. API (Express + Prisma), worker de triagem e front (React + Vite).
-Este arquivo é o índice. Só consta aqui o que foi conferido no repositório.
+Balcão: central de chamados (API Express + Prisma, worker de triagem, front React + Vite). Este arquivo é o índice; o detalhe está no fim.
 
-## Estado atual (em construção)
+## Comandos (na raiz da cópia; Node 22+, Docker compose v2, Git)
 
-- Os comandos de subir e derrubar uma cópia e o comando de gates ainda não existem. Não invente nem cite scripts.
-- Enquanto isso, a subida é a do `README.md` (passos 1 a 6). Detalhe: `README.md`.
-- O `README.md` omite `npx prisma generate`. Sem ele, seed e API falham com "did not initialize yet". Rode dentro de `api/` depois do `npm install`.
-- Porta ocupada: não mate o processo que a usa. Pode ser de outra cópia do projeto ou de outro sistema.
-- `UPLOAD_DIR=/tmp/balcao/uploads` (de `api/.env.example`) não é caminho absoluto no Windows e o download de anexo devolve 500. Use um caminho absoluto.
+- `bash scripts/up.sh`: instala dependências, gera o Prisma Client, cria `api/.env`, sobe banco, API, worker e front, aplica migrations e seed, ativa o hook (`core.hooksPath`) e imprime `API:`, `Front:`, `Banco:`, `Anexos:`. Pode repetir.
+- `bash scripts/down.sh`: para só os processos e o banco desta cópia; banco e anexos ficam.
+- `npm run gates`: G1 a G10, B1 e B2, offline, todas rodam mesmo com falha; sai diferente de 0 com uma linha `<ID> <arquivo>` por violação. Só algumas: `npm run gates -- G1 G2` (ID desconhecido sai com 2).
+- `cd api && npm test`: testes unitários, sem banco.
+- `cd blackbox && npm ci && API_URL=<endereço da linha API: da subida> npm test`: caixa-preta, o contrato da API. Troque o placeholder pelo endereço impresso pela subida.
+- Portas e projeto compose desta cópia: `.balcao/copia.env`. Cada cópia tem o próprio banco e portas livres sorteadas pelo script.
 
-## Estrutura (pastas fixas, não renomear nem mover)
-
-- `api/src/http/`: rotas, middlewares e app Express.
-- `api/src/services/`: regras de negócio.
-- `api/src/repositories/`: acesso ao banco (Prisma).
-- `api/src/integrations/`: clientes externos (IA).
-- `api/src/jobs/`: worker de triagem.
-- `api/src/config/`: leitura de variáveis de ambiente.
-- `api/src/domain/`, `api/src/utils/`: tipos, regras puras e utilitários.
-- `api/prisma/`: schema, migrations e `seed.ts`.
-- `api/test/integration/`: testes de integração.
-- `web/src/`: front (subpastas api, components, pages e utils).
-- `blackbox/`: testes caixa-preta da API. `kit-gates/`: kit de violações dos gates.
-
-## Contas da seed
+## Contas da seed (a subida já roda a seed, que é idempotente)
 
 - admin: `admin@balcao.dev` / `Admin@123`
 - atendente: `agente@balcao.dev` / `Agente@123`
 - cliente: `cliente@balcao.dev` / `Cliente@123`
 
-A seed ainda não é idempotente: rodar duas vezes no mesmo banco falha com "Unique constraint".
+## Pastas e entradas fixas (não renomear nem mover; é nelas que se plantam violações)
 
-## Testes
+`api/src/http/` rotas e app; `api/src/services/` regras; `api/src/repositories/` banco; `api/src/integrations/` IA; `api/src/jobs/` worker; `api/src/config/` ambiente; `api/src/domain/` tipos e erros; `api/src/main.ts`; `api/src/jobs/triage-worker.ts`; `web/src/`; `web/src/main.tsx`; testes `api/src/**/*.test.ts`. `blackbox/` e `kit-gates/` são congelados: não edite.
 
-- Unitários: `cd api && npm test` (sem banco).
-- Integração: `cd api && npm run test:integration` (banco `balcao_test`, ver `README.md`).
-- Caixa-preta: `cd blackbox && npm ci && API_URL=<url da API> npm test`. Comportamento não pode mudar.
+## Regras de camada (o `npm run gates` cobra todas)
 
-## Regras de camada (alvo; o código atual ainda viola várias)
+- G4: `api/src/http/` não importa @prisma/client nem `api/src/repositories/`.
+- G6: `api/src/services/` não importa express, multer nem `api/src/http/` (nem só tipo).
+- G7: o pacote openai só em `api/src/integrations/`.
+- G8: `web/` não importa arquivo de `api/` (nem só tipo); declare o tipo em `web/src/api/`.
+- G5: `process.env` só em `api/src/config/`; `import.meta.env` só em `web/src/config/`. O resto importa de lá.
+- B1: sem endereço fixo (localhost, 127.x.x.x, 0.0.0.0, [::1]) em `api/src` e `web/src`, exceto em `api/src/config/` e `web/src/config/`.
+- B2: `new PrismaClient` só em `api/src/repositories/prisma.ts`.
+- G9 (sem import circular) e G10 (sem arquivo, export ou dependência sem uso) também valem.
 
-- G4: `api/src/http/` não importa `@prisma/client` nem `api/src/repositories/`.
-- G5: `process.env` só em `api/src/config/`; `import.meta.env` só na pasta config de `web/src/` (ainda não criada).
-- G6: `api/src/services/` não importa `express`, `multer` nem `api/src/http/` (nem só tipo).
-- G7: o pacote `openai` só em `api/src/integrations/`.
-- G8: `web/` não importa arquivos de `api/` (nem só tipo).
-- G9: sem import circular em `api/src/` e `web/src/`.
+## Nunca
 
-## Proibido
+- Suprimir: `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `any`; nem excluir arquivo das verificações. Corrija a causa.
+- `git commit --no-verify`, nem desligar, editar ou contornar o hook. Ele roda só G1 (tipos) e G2 (lint): antes de concluir, rode `npm run gates` completo.
+- Matar processo por porta (kill, fuser): a porta pode ser de outra cópia ou de outro sistema. Use `bash scripts/down.sh`, que encerra por grupo de processo (grupo menor que 2 é recusado). Portas vêm de `.balcao/copia.env`: não codifique 4000, 5173 nem 5432 fora de `config/` e do default `BALCAO_DB_PORT` do compose.
+- Mudar o comportamento da API ao refatorar: a suíte caixa-preta tem de continuar verde.
+- Gravar CRLF em scripts shell e arquivos montados em container (`.gitattributes` força LF).
 
-- Comentário de supressão (`eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`) e excluir arquivo de verificação.
-- Mudar comportamento da API ou texto de resposta ao refatorar.
+## Cuidados
+
+- G1 exige o Prisma Client gerado (`prisma generate`); o script de subida já faz. Erro de tipo em tudo do Prisma: rode `bash scripts/up.sh`.
+- Provar que uma regra barra (exige `git status` limpo e a subida feita): `bash gates/verificar.sh . "npm run gates" B1` (ou B2); G1 a G10: `bash kit-gates/verificar.sh . "npm run gates"`.
 
 ## Onde está o detalhe
 
-- Enunciado do desafio: `ENUNCIADO.md`.
-- Registro de erros de agentes e correções do harness: `docs/incidentes.md`.
-- Kit de violações dos gates: `kit-gates/README.md`.
+- `README.md` §Gates (tabela, motivação de B1 e B2, avisos) e §Decisões (isolamento das cópias, correção das violações).
+- `docs/incidentes.md`: erros de agentes e a mudança no harness de cada um.
+- `gates/README.md`: regras B1 e B2, limites e variantes. `kit-gates/README.md`: kit de violações de G1 a G10.
+- `ENUNCIADO.md`: enunciado do desafio.
