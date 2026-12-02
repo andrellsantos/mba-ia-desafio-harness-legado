@@ -44,4 +44,11 @@ describe('AuthService', () => {
       InvalidCredentialsError,
     )
   })
+
+  it('busca usuário por id sem expor o hash e devolve null quando não existe', async () => {
+    const service = new AuthService(new FakeUserRepository())
+    const user = await service.register({ name: 'Maria', email: 'maria@x.com', password: '12345678' })
+    expect(await service.findUser(user.id)).toEqual({ id: 'u1', name: 'Maria', email: 'maria@x.com', role: 'customer' })
+    expect(await service.findUser('inexistente')).toBeNull()
+  })
 })

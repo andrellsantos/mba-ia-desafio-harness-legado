@@ -54,6 +54,10 @@ export class PrismaTicketRepository implements TicketRepository {
     return { items, total }
   }
 
+  findPendingTriage(limit: number) {
+    return prisma.ticket.findMany({ where: { triageStatus: 'pending' }, orderBy: { createdAt: 'asc' }, take: limit })
+  }
+
   update(id: string, data: TicketUpdate) {
     return prisma.ticket.update({ where: { id }, data })
   }

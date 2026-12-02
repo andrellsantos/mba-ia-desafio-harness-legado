@@ -8,7 +8,7 @@ export interface StatsRepository {
   countByPriority(): Promise<GroupCount[]>
 }
 
-export class PrismaStatsRepository implements StatsRepository {
+class PrismaStatsRepository implements StatsRepository {
   async countByStatus() {
     const rows = await prisma.ticket.groupBy({ by: ['status'], _count: { _all: true } })
     return rows.map((r) => ({ value: r.status, count: r._count._all }))
@@ -24,3 +24,5 @@ export class PrismaStatsRepository implements StatsRepository {
     return rows.map((r) => ({ value: r.priority, count: r._count._all }))
   }
 }
+
+export const statsRepository = new PrismaStatsRepository()

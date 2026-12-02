@@ -1,6 +1,6 @@
 import { GroupCount, StatsRepository } from '../repositories/stats-repository'
 
-export type Stats = {
+type Stats = {
   byStatus: Record<string, number>
   byCategory: Record<string, number>
   byPriority: Record<string, number>
